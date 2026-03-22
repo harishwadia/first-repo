@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CSV Dashboard &mdash; CRM</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-card: rgba(255, 255, 255, 0.04);
+            --border-card: rgba(255, 255, 255, 0.08);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent-blue: #3b82f6;
+            --accent-purple: #8b5cf6;
+            --accent-emerald: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --radius: 16px;
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Ambient Background Blobs */
+        body::before, body::after {
+            content: '';
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.15;
+            z-index: 0;
+            pointer-events: none;
+        }
+        body::before {
+            width: 600px; height: 600px;
+            background: var(--accent-purple);
+            top: -200px; left: -100px;
+            animation: float 20s ease-in-out infinite alternate;
+        }
+        body::after {
+            width: 500px; height: 500px;
+            background: var(--accent-blue);
+            bottom: -150px; right: -100px;
+            animation: float 25s ease-in-out infinite alternate-reverse;
+        }
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(80px, 40px) scale(1.15); }
+        }
+
+        /* Layout */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 32px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .header .subtitle {
+            font-size: 14px;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .wifi-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            color: var(--accent-emerald);
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .wifi-badge .dot {
+            width: 8px; height: 8px;
+            background: var(--accent-emerald);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* KPI Cards */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+        .kpi-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            padding: 24px;
+            backdrop-filter: blur(20px);
+            transition: all 0.3s ease;
+            animation: fadeInUp 0.5s ease-out backwards;
+        }
+        .kpi-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent-blue);
+            box-shadow: 0 12px 40px rgba(59, 130, 246, 0.15);
+        }
+        .kpi-card .icon { font-size: 28px; margin-bottom: 12px; }
+        .kpi-card .value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+        .kpi-card .label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Chart Grid */
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+        .chart-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            padding: 24px;
+            backdrop-filter: blur(20px);
+            animation: fadeInUp 0.6s ease-out backwards;
+        }
+        .chart-card h3 {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--text-secondary);
+        }
+        .chart-wrapper {
+            position: relative;
+            width: 100%;
+            max-height: 300px;
+        }
+
+        /* CRM Table Section */
+        .table-section {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            padding: 24px;
+            backdrop-filter: blur(20px);
+            animation: fadeInUp 0.7s ease-out backwards;
+        }
+        .table-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .table-header h2 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .search-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255,255,255,0.06);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 10px 16px;
+            min-width: 280px;
+            transition: border-color 0.3s;
+        }
+        .search-box:focus-within { border-color: var(--accent-blue); }
+        .search-box input {
+            background: none;
+            border: none;
+            outline: none;
+            color: var(--text-primary);
+            font-size: 14px;
+            font-family: inherit;
+            width: 100%;
+        }
+        .search-box input::placeholder { color: var(--text-secondary); }
+
+        table { width: 100%; border-collapse: collapse; }
+        thead th {
+            text-align: left;
+            padding: 12px 16px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-secondary);
+            border-bottom: 1px solid var(--glass-border);
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+            transition: color 0.2s;
+        }
+        thead th:hover { color: var(--accent-blue); }
+        thead th .sort-arrow {
+            font-size: 10px;
+            margin-left: 4px;
+            opacity: 0.5;
+        }
+        thead th.active .sort-arrow { opacity: 1; color: var(--accent-blue); }
+        tbody td {
+            padding: 14px 16px;
+            font-size: 14px;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+            color: var(--text-primary);
+        }
+        tbody tr {
+            transition: background 0.2s;
+        }
+        tbody tr:hover { background: rgba(255,255,255,0.03); }
+
+        /* Status badges */
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: capitalize;
+        }
+        .badge-active { background: rgba(16,185,129,0.15); color: var(--accent-emerald); }
+        .badge-inactive { background: rgba(244,63,94,0.15); color: var(--accent-rose); }
+        .badge-pending { background: rgba(245,158,11,0.15); color: var(--accent-amber); }
+
+        /* Pagination */
+        .pagination {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .pagination .info {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+        .pagination .buttons {
+            display: flex;
+            gap: 8px;
+        }
+        .pagination button {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .pagination button:hover:not(:disabled) {
+            background: var(--accent-blue);
+            border-color: var(--accent-blue);
+        }
+        .pagination button:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(24px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Loading Skeleton */
+        .skeleton {
+            background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.04) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 8px;
+        }
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container { padding: 16px; }
+            .header h1 { font-size: 22px; }
+            .chart-grid { grid-template-columns: 1fr; }
+            .search-box { min-width: 100%; }
+            .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div>
+                <h1>📊 CSV Dashboard</h1>
+                <div class="subtitle">Interactive CRM &amp; Analytics</div>
+            </div>
+            <div class="header-right">
+                <div class="wifi-badge">
+                    <span class="dot"></span>
+                    Live on WiFi
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="kpi-grid" id="kpiGrid">
+            <div class="kpi-card skeleton" style="height:110px;"></div>
+            <div class="kpi-card skeleton" style="height:110px;"></div>
+            <div class="kpi-card skeleton" style="height:110px;"></div>
+        </div>
+
+        <!-- Charts -->
+        <div class="chart-grid" id="chartGrid"></div>
+
+        <!-- CRM Table -->
+        <div class="table-section">
+            <div class="table-header">
+                <h2>📋 CRM Data</h2>
+                <div class="search-box">
+                    <span>🔍</span>
+                    <input type="text" id="searchInput" placeholder="Search all records..." oninput="debounceSearch()">
+                </div>
+            </div>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead id="tableHead"></thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+            <div class="pagination">
+                <div class="info" id="pageInfo"></div>
+                <div class="buttons">
+                    <button id="prevBtn" onclick="changePage(-1)">← Prev</button>
+                    <button id="nextBtn" onclick="changePage(1)">Next →</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let currentPage = 1;
+        let sortCol = '';
+        let sortDir = 'asc';
+        let searchTimeout = null;
+
+        // Chart color palette
+        const CHART_COLORS = [
+            '#3b82f6', '#8b5cf6', '#10b981', '#f59e0b',
+            '#f43f5e', '#06b6d4', '#ec4899', '#14b8a6',
+            '#a855f7', '#ef4444'
+        ];
+
+        // ─── KPI Cards ───
+        async function loadKPIs() {
+            const res = await fetch('/api/stats');
+            const stats = await res.json();
+            const grid = document.getElementById('kpiGrid');
+            grid.innerHTML = '';
+            stats.forEach((stat, i) => {
+                const card = document.createElement('div');
+                card.className = 'kpi-card';
+                card.style.animationDelay = `${i * 0.1}s`;
+                card.innerHTML = `
+                    <div class="icon">${stat.icon}</div>
+                    <div class="value">${stat.value}</div>
+                    <div class="label">${stat.label}</div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // ─── Charts ───
+        async function loadCharts() {
+            const res = await fetch('/api/chart-data');
+            const charts = await res.json();
+            const grid = document.getElementById('chartGrid');
+            grid.innerHTML = '';
+
+            charts.forEach((chart, index) => {
+                const card = document.createElement('div');
+                card.className = 'chart-card';
+                card.style.animationDelay = `${index * 0.15}s`;
+                card.innerHTML = `
+                    <h3>${chart.title}</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="chart_${index}"></canvas>
+                    </div>
+                `;
+                grid.appendChild(card);
+
+                const ctx = document.getElementById(`chart_${index}`).getContext('2d');
+
+                if (chart.type === 'pie') {
+                    new Chart(ctx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: chart.labels,
+                            datasets: [{
+                                data: chart.values,
+                                backgroundColor: CHART_COLORS.slice(0, chart.labels.length),
+                                borderWidth: 0,
+                                hoverOffset: 8
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: {
+                                        color: '#94a3b8',
+                                        font: { family: 'Inter', size: 12 },
+                                        padding: 16,
+                                        usePointStyle: true,
+                                        pointStyleWidth: 10
+                                    }
+                                }
+                            }
+                        }
+                    });
+                } else {
+                    new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: chart.labels,
+                            datasets: [{
+                                data: chart.values,
+                                backgroundColor: CHART_COLORS.map(c => c + '33'),
+                                borderColor: CHART_COLORS,
+                                borderWidth: 1.5,
+                                borderRadius: 8,
+                                borderSkipped: false
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: false }
+                            },
+                            scales: {
+                                x: {
+                                    ticks: { color: '#94a3b8', font: { family: 'Inter', size: 11 } },
+                                    grid: { display: false }
+                                },
+                                y: {
+                                    ticks: { color: '#94a3b8', font: { family: 'Inter', size: 11 } },
+                                    grid: { color: 'rgba(255,255,255,0.04)' }
+                                }
+                            }
+                        }
+                    });
+                }
+            });
+        }
+
+        // ─── Table ───
+        async function loadTable() {
+            const search = document.getElementById('searchInput').value;
+            const params = new URLSearchParams({
+                page: currentPage,
+                search: search,
+                sort: sortCol,
+                dir: sortDir
+            });
+
+            const res = await fetch(`/api/data?${params}`);
+            const data = await res.json();
+
+            // Head
+            const thead = document.getElementById('tableHead');
+            thead.innerHTML = '<tr>' + data.columns.map(col => {
+                const isActive = sortCol === col;
+                const arrow = isActive ? (sortDir === 'asc' ? '▲' : '▼') : '↕';
+                return `<th class="${isActive ? 'active' : ''}" onclick="sortTable('${col}')">
+                    ${col} <span class="sort-arrow">${arrow}</span>
+                </th>`;
+            }).join('') + '</tr>';
+
+            // Body
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = data.rows.map(row =>
+                '<tr>' + row.map((cell, i) => {
+                    const col = data.columns[i].toLowerCase();
+                    if (col === 'status' || col.includes('status')) {
+                        const status = String(cell).toLowerCase();
+                        let cls = 'badge-active';
+                        if (status.includes('inactive') || status.includes('closed')) cls = 'badge-inactive';
+                        else if (status.includes('pending') || status.includes('hold')) cls = 'badge-pending';
+                        return `<td><span class="badge ${cls}">${cell}</span></td>`;
+                    }
+                    return `<td>${cell}</td>`;
+                }).join('') + '</tr>'
+            ).join('');
+
+            // Pagination Info
+            document.getElementById('pageInfo').textContent =
+                `Showing page ${data.page} of ${data.total_pages} (${data.total} records)`;
+            document.getElementById('prevBtn').disabled = data.page <= 1;
+            document.getElementById('nextBtn').disabled = data.page >= data.total_pages;
+        }
+
+        function sortTable(col) {
+            if (sortCol === col) {
+                sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortCol = col;
+                sortDir = 'asc';
+            }
+            currentPage = 1;
+            loadTable();
+        }
+
+        function changePage(delta) {
+            currentPage += delta;
+            loadTable();
+        }
+
+        function debounceSearch() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                currentPage = 1;
+                loadTable();
+            }, 300);
+        }
+
+        // Init
+        window.addEventListener('DOMContentLoaded', () => {
+            loadKPIs();
+            loadCharts();
+            loadTable();
+        });
+    </script>
+</body>
+</html>
